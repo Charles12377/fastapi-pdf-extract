@@ -1,2 +1,13 @@
+[project]
+name = "fastapi-practice"
+version = "0.1.0"
+requires-python = ">=3.10"
+dependencies = [
+    "aiosqlite>=0.22.1",
+    "pwdlib[argon2]>=0.3.1",
+    "pyjwt>=2.15.1",
+    "sqlalchemy[asyncio]>=2.0.58",
+]
+
 [tool.fastapi]
 entrypoint = "main:app"
