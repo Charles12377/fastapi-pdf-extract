@@ -1,4 +1,15 @@
 from pydantic import BaseModel
+from typing import Generic,TypeVar,Optional,List
+
+
+T = TypeVar("T")
+
+
+class ResponseModel(BaseModel,Generic[T]):
+    """统一响应包装"""
+    code:int=200
+    message:str="seccess"
+    data:Optional[T]=None
 
 
 class PdfExtractResponse(BaseModel):
@@ -7,3 +18,19 @@ class PdfExtractResponse(BaseModel):
     total_pages:int     #总页数
     content:str         #提取的全文文本
     char_count:int      #字符总数
+
+
+class BatchItemResult(BaseModel):
+    """批量提取中单个文件的结果"""
+    filename:str
+    success:bool
+    data:Optional[PdfExtractResponse]=None
+    error:Optional[str]=None
+
+
+class BatchExtractResponse(BaseModel):
+    """批量提取汇总响应"""
+    total:int
+    success_count:int
+    failed_count:int
+    results:List[BatchItemResult]
