@@ -2,6 +2,7 @@ from io import BytesIO
 from typing import List, Optional,Annotated
 
 import pdfplumber
+from langchain_text_splitters import RecursiveCharacterTextSplitter
 from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 
 from app.dependencies import log_request
@@ -10,6 +11,8 @@ from app.schemas import (
     BatchItemResult,
     PdfExtractResponse,
     ResponseModel,
+    ChunkExtractResponse,
+    TextChunk,
 )
 
 router = APIRouter(
@@ -137,3 +140,54 @@ async def batch_extract_pdf(
             results=results,
         )
     )
+
+
+@router.post(
+    "/extract-chunks",
+    response_model=ResponseModel[ChunkExtractResponse],
+    summary="PDF 提取并切分为 RAG 文本块",
+)
+async def extract_chunks(
+    file:UploadFile=File(...,description="待提取的 PDF 文件"),
+    chunk_size:int=Query(500,ge=100,description="每个文本块的字符数"),
+    chunk_overlap:int=Query(50,ge=0,description="文本块之间的重叠字符数")
+):
+    filename=file.filename or "juknown.pdf"
+    if not filename.lower().endswith(".pdf"):
+        raise HTTPException(status_code=400,detail="仅支持 .pdf 格式文件")
+
+    try:
+        file_bytes=await file.read()
+        with pdfplumber.open(BytesIO(file_bytes)) as pdf:
+            total_pages=len(pdf.pages)
+            full_text=_extract_text_from_pdf(pdf,1,total_pages)
+
+        #使用LangChain的切分器
+        text_splitter=RecursiveCharacterTextSplitter(
+            chunk_size=chunk_size,
+            chunk_overlap=chunk_overlap,
+            length_function=len,
+            is_separator_regex=False,
+        )
+
+        #切分文本
+        raw_chunks=text_splitter.split_text(full_text)
+
+        #构造响应数据
+        chunks=[
+            TextChunk(chunk_id=i,text=text,char_count=len(text))
+            for i, text in enumerate(raw_chunks)
+        ]
+
+        return ResponseModel(
+            data=ChunkExtractResponse(
+                filename=filename,
+                total_pages=total_pages,
+                total_chunks=len(chunks),
+                chunks=chunks
+            )
+        )
+    except HTTPException:
+        raise
+    except Exception as e:
+        raise HTTPException(status_code=500,detail=f"解析或分析失败：{str(e)}")

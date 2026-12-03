@@ -34,3 +34,18 @@ class BatchExtractResponse(BaseModel):
     success_count:int
     failed_count:int
     results:List[BatchItemResult]
+
+
+class TextChunk(BaseModel):
+    """单个文本块"""
+    chunk_id:int
+    text:str
+    char_count:int
+
+
+class ChunkExtractResponse(BaseModel):
+    """分块提取响应模型"""
+    filename:str
+    total_pages:int
+    total_chunks:int
+    chunks:List[TextChunk]
